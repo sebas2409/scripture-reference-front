@@ -1,218 +1,63 @@
-Welcome to your new TanStack Start app! 
+# Scripture Study AI (Scripture Reference)
 
-# Getting Started
+Scripture Study AI is a full-stack web application that leverages Natural Language Processing (NLP) and vector databases
+to discover deep theological connections across canonical texts. Instead of relying on traditional keyword matching,
+this tool uses a Machine Learning model to understand the semantic meaning of a highlighted phrase or a whole verse.
 
-To run this application:
+The architecture consists of a high-performance Go web scraper to ingest the texts, a Python FastAPI backend connected
+to a Qdrant vector database for hybrid search, and a modern React frontend built with TanStack Start for a seamless,
+app-like reading experience.
 
-```bash
-bun install
-bun --bun run dev
-```
+## Instructions for Build and Use
 
-# Building For Production
+Steps to build and/or run the software:
 
-To build this application for production:
+1. Ensure you have **Docker**, **Bun**, **Python 3.10+**, and **Go** installed on your machine.
+2. Spin up the local vector database using Docker Compose by running: `docker-compose up -d`.
+3. Start the Python ML backend by navigating to the API directory and running: `uvicorn main:app --reload` (ensure your
+   virtual environment is active and `requirements.txt` is installed).
+4. Start the frontend web application by navigating to the frontend directory and running: `bun install` followed by
+   `bun run dev`.
 
-```bash
-bun --bun run build
-```
+Instructions for using the software:
 
-## Testing
+1. Open your web browser and navigate to the local server address provided by Bun (typically `http://localhost:3000`).
+2. From the home page library, select a volume and a book, then choose a chapter from the grid to open the reading
+   interface.
+3. **Semantic Search:** Highlight any phrase in the text with your mouse. A dark tooltip will appear; click "Search
+   phrase" to query the AI for verses with similar meanings.
+4. **Clause Deconstruction:** Hover over any verse and click the link icon (🔗) next to the verse number to break the
+   verse down by concept and find highly accurate cross-references.
 
-This project uses [Vitest](https://vitest.dev/) for testing. You can run the tests with:
+## Development Environment
 
-```bash
-bun --bun run test
-```
+To recreate the development environment, you need the following software and/or libraries with the specified versions:
 
-## Styling
+* **Go**: Used exclusively for building the rapid web scraper that generates the initial JSON dataset.
+* **Python 3.10+**: Used for the backend API. Key libraries include `FastAPI` (for the server) and
+  `sentence-transformers` (for generating the ML vector embeddings).
+* **Qdrant**: The vector database used to store and query the embeddings (run locally via Docker).
+* **Bun**: The fast JavaScript runtime and package manager used to build the frontend.
+* **React 18 & TanStack Start / Router**: Used for building the client-side UI and handling server-side data fetching.
+* **Tailwind CSS**: Used for styling the user interface.
 
-This project uses [Tailwind CSS](https://tailwindcss.com/) for styling.
+## Useful Websites to Learn More
 
-### Removing Tailwind CSS
+I found these websites useful in developing this software:
 
-If you prefer not to use Tailwind CSS:
+* [FastAPI Official Documentation](https://fastapi.tiangolo.com/)
+* [Qdrant Vector Database Documentation](https://qdrant.tech/documentation/)
+* [TanStack Router & Start Docs](https://tanstack.com/router/latest)
+* [Sentence-Transformers (Hugging Face)](https://www.sbert.net/)
+* [Bun Runtime Documentation](https://bun.sh/docs)
 
-1. Remove the demo pages in `src/routes/demo/`
-2. Replace the Tailwind import in `src/styles.css` with your own styles
-3. Remove `tailwindcss()` from the plugins array in `vite.config.ts`
-4. Uninstall the packages: `bun install @tailwindcss/vite tailwindcss -D`
+## Future Work
 
-## Linting & Formatting
+The following items I plan to fix, improve, and/or add to this project in the future:
 
-
-This project uses [eslint](https://eslint.org/) and [prettier](https://prettier.io/) for linting and formatting. Eslint is configured using [tanstack/eslint-config](https://tanstack.com/config/latest/docs/eslint). The following scripts are available:
-
-```bash
-bun --bun run lint
-bun --bun run format
-bun --bun run check
-```
-
-
-## Deploy with Nitro
-
-This project uses Nitro as a generic server adapter, so it can run on any Node-compatible host.
-
-```bash
-npm run build
-node dist/server/index.mjs
-```
-
-The build output is a self-contained Node server. To deploy, push the `dist/` directory to your host (Render, Fly.io, your own VPS, etc.) and run the server command above.
-
-For host-specific presets (Vercel, Netlify, Cloudflare, AWS Lambda, etc.) and tuning, see https://v3.nitro.build/deploy.
-
-
-
-## Routing
-
-This project uses [TanStack Router](https://tanstack.com/router) with file-based routing. Routes are managed as files in `src/routes`.
-
-### Adding A Route
-
-To add a new route to your application just add a new file in the `./src/routes` directory.
-
-TanStack will automatically generate the content of the route file for you.
-
-Now that you have two routes you can use a `Link` component to navigate between them.
-
-### Adding Links
-
-To use SPA (Single Page Application) navigation you will need to import the `Link` component from `@tanstack/react-router`.
-
-```tsx
-import { Link } from "@tanstack/react-router";
-```
-
-Then anywhere in your JSX you can use it like so:
-
-```tsx
-<Link to="/about">About</Link>
-```
-
-This will create a link that will navigate to the `/about` route.
-
-More information on the `Link` component can be found in the [Link documentation](https://tanstack.com/router/v1/docs/framework/react/api/router/linkComponent).
-
-### Using A Layout
-
-In the File Based Routing setup the layout is located in `src/routes/__root.tsx`. Anything you add to the root route will appear in all the routes. The route content will appear in the JSX where you render `{children}` in the `shellComponent`.
-
-Here is an example layout that includes a header:
-
-```tsx
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
-
-export const Route = createRootRoute({
-  head: () => ({
-    meta: [
-      { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'My App' },
-    ],
-  }),
-  shellComponent: ({ children }) => (
-    <html lang="en">
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        <header>
-          <nav>
-            <Link to="/">Home</Link>
-            <Link to="/about">About</Link>
-          </nav>
-        </header>
-        {children}
-        <Scripts />
-      </body>
-    </html>
-  ),
-})
-```
-
-More information on layouts can be found in the [Layouts documentation](https://tanstack.com/router/latest/docs/framework/react/guide/routing-concepts#layouts).
-
-## Server Functions
-
-TanStack Start provides server functions that allow you to write server-side code that seamlessly integrates with your client components.
-
-```tsx
-import { createServerFn } from '@tanstack/react-start'
-
-const getServerTime = createServerFn({
-  method: 'GET',
-}).handler(async () => {
-  return new Date().toISOString()
-})
-
-// Use in a component
-function MyComponent() {
-  const [time, setTime] = useState('')
-  
-  useEffect(() => {
-    getServerTime().then(setTime)
-  }, [])
-  
-  return <div>Server time: {time}</div>
-}
-```
-
-## API Routes
-
-You can create API routes by using the `server` property in your route definitions:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-import { json } from '@tanstack/react-start'
-
-export const Route = createFileRoute('/api/hello')({
-  server: {
-    handlers: {
-      GET: () => json({ message: 'Hello, World!' }),
-    },
-  },
-})
-```
-
-## Data Fetching
-
-There are multiple ways to fetch data in your application. You can use TanStack Query to fetch data from a server. But you can also use the `loader` functionality built into TanStack Router to load the data for a route before it's rendered.
-
-For example:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-
-export const Route = createFileRoute('/people')({
-  loader: async () => {
-    const response = await fetch('https://swapi.dev/api/people')
-    return response.json()
-  },
-  component: PeopleComponent,
-})
-
-function PeopleComponent() {
-  const data = Route.useLoaderData()
-  return (
-    <ul>
-      {data.results.map((person) => (
-        <li key={person.name}>{person.name}</li>
-      ))}
-    </ul>
-  )
-}
-```
-
-Loaders simplify your data fetching logic dramatically. Check out more information in the [Loader documentation](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#loader-parameters).
-
-# Demo files
-
-Files prefixed with `demo` can be safely deleted. They are there to provide a starting point for you to play around with the features you've installed.
-
-# Learn More
-
-You can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).
-
-For TanStack Start specific documentation, visit [TanStack Start](https://tanstack.com/start).
+* [ ] **User Accounts & Bookmarks:** Implement authentication so users can save their favorite AI-generated
+  cross-references, create personal study lists, and highlight verses.
+* [ ] **Model Fine-Tuning:** Fine-tune the sentence-transformer model specifically on ancient theological texts and
+  archaic language (like King James English) to improve the accuracy of the vector embeddings.
+* [ ] **Multilingual Support:** Upgrade the ML pipeline to support multilingual vector embeddings, allowing a user to
+  search in Spanish and find exact semantic parallels in English or other languages.
