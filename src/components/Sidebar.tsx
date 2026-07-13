@@ -1,11 +1,133 @@
 import { useEffect } from 'react'
-import { useQuery, useMutation } from '@tanstack/react-query'
-import { searchScripturesFn, getCrossReferencesFn } from '../server/scriptures'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import {
+  AlertCircle,
+  BookOpenText,
+  Compass,
+  Link2,
+  RotateCcw,
+  Search,
+} from 'lucide-react'
+import type { ReactNode } from 'react'
+import { getCrossReferencesFn, searchScripturesFn } from '../server/scriptures'
+import type { SearchResultItem } from '../server/scriptures'
+import { BOOK_NAMES } from '#/types/scripture.ts'
 import type { ScriptureTarget } from '#/types/scripture.ts'
 
 interface ResultsSidebarProps {
   activeSearch: string
   activeCrossRef: ScriptureTarget | null
+}
+
+interface PanelFeedbackProps {
+  icon: ReactNode
+  title: string
+  message: string
+  tone?: 'neutral' | 'error'
+  onRetry?: () => void
+}
+
+interface ResultCardProps {
+  item: SearchResultItem
+  showQueryContext?: boolean
+}
+
+function getMatchPercentage(score: number) {
+  return Math.min(Math.max(score * 100, 0), 100)
+}
+
+function getQueryTypeLabel(queryType?: string) {
+  if (!queryType) return 'Passage'
+  if (queryType === 'clause') return 'Clause'
+  return queryType.replaceAll('_', ' ')
+}
+
+function PanelFeedback({
+  icon,
+  title,
+  message,
+  tone = 'neutral',
+  onRetry,
+}: PanelFeedbackProps) {
+  return (
+    <div
+      className={
+        tone === 'error'
+          ? 'study-feedback study-feedback--error'
+          : 'study-feedback'
+      }
+      role={tone === 'error' ? 'alert' : 'status'}
+    >
+      <span className="study-feedback__icon" aria-hidden="true">
+        {icon}
+      </span>
+      <h3 className="study-feedback__title">{title}</h3>
+      <p className="study-feedback__message">{message}</p>
+      {onRetry && (
+        <button
+          type="button"
+          className="study-feedback__action"
+          onClick={onRetry}
+        >
+          <RotateCcw size={15} strokeWidth={1.9} aria-hidden="true" />
+          Try again
+        </button>
+      )}
+    </div>
+  )
+}
+
+function ResultsLoading({ label }: { label: string }) {
+  return (
+    <div className="study-loading" role="status" aria-live="polite">
+      <span className="sr-only">{label}</span>
+      <div className="study-loading__list" aria-hidden="true">
+        {[0, 1, 2].map((item) => (
+          <div key={item} className="study-loading__card">
+            <span className="study-loading__line study-loading__line--short" />
+            <span className="study-loading__line" />
+            <span className="study-loading__line study-loading__line--medium" />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function ResultCard({ item, showQueryContext = false }: ResultCardProps) {
+  const matchPercentage = getMatchPercentage(item.final_score)
+
+  return (
+    <article className="study-result">
+      <header className="study-result__header">
+        <h4 className="study-result__reference">{item.reference}</h4>
+        {showQueryContext && (
+          <span className="study-result__type">
+            {getQueryTypeLabel(item.query_type)}
+          </span>
+        )}
+      </header>
+
+      <p className="study-result__text">{item.text}</p>
+
+      {showQueryContext && item.matched_query && (
+        <blockquote className="study-result__match">
+          <span>Matched concept</span>
+          {item.matched_query}
+        </blockquote>
+      )}
+
+      <div className="study-result__score">
+        <div className="study-result__score-label">
+          <span>Match score</span>
+          <span>{matchPercentage.toFixed(1)}%</span>
+        </div>
+        <div className="study-result__score-track" aria-hidden="true">
+          <span style={{ width: `${matchPercentage}%` }} />
+        </div>
+      </div>
+    </article>
+  )
 }
 
 export const ResultsSidebar = ({
@@ -25,8 +147,8 @@ export const ResultsSidebar = ({
   const {
     data: crossRefData,
     isLoading: isLoadingCrossRef,
-    isError,
-    error,
+    isError: isCrossRefError,
+    refetch: refetchCrossReferences,
   } = useQuery({
     queryKey: [
       'crossReferences',
@@ -42,102 +164,165 @@ export const ResultsSidebar = ({
           verse: activeCrossRef!.verse,
         },
       }),
-    enabled: !!activeCrossRef, // Only runs if something is selected
-    staleTime: 1000 * 60 * 10, // 10 minutes cache
+    enabled: !!activeCrossRef,
+    staleTime: 1000 * 60 * 10,
   })
+
+  const panelTitle = activeSearch
+    ? 'Phrase Search'
+    : activeCrossRef
+      ? 'Cross-References'
+      : 'Study Panel'
+  const PanelIcon = activeSearch ? Search : activeCrossRef ? Link2 : Compass
+  const activeBookName = activeCrossRef
+    ? BOOK_NAMES[activeCrossRef.book] || activeCrossRef.book.toUpperCase()
+    : ''
+  const searchResults = searchMutation.data ?? []
+  const crossReferenceResults = crossRefData?.references ?? []
 
   return (
     <aside className="study-results" aria-label="Study results">
       <header className="study-results__header">
-        <p className="study-results__eyebrow">Discovery</p>
-        <h2 className="study-results__title">Study Panel</h2>
+        <span className="study-results__mark" aria-hidden="true">
+          <PanelIcon size={18} strokeWidth={1.75} />
+        </span>
+        <div>
+          <p className="study-results__eyebrow">Discovery</p>
+          <h2 className="study-results__title">{panelTitle}</h2>
+        </div>
       </header>
 
       <div className="study-results__body">
-        {/* --- FREE SEARCH PANEL --- */}
+        {!activeSearch && !activeCrossRef && (
+          <PanelFeedback
+            icon={<BookOpenText size={22} strokeWidth={1.6} />}
+            title="No passage selected"
+            message="Select scripture text or choose a verse to begin exploring related passages."
+          />
+        )}
+
         {activeSearch && (
-          <div className="mb-6">
-            <p className="text-sm text-gray-500 mb-2">Searching for:</p>
-            <blockquote className="italic border-l-4 border-blue-500 pl-2 mb-4 bg-blue-50 p-2 rounded">
-              "{activeSearch}"
-            </blockquote>
+          <section
+            className="study-panel"
+            aria-labelledby="phrase-results-title"
+          >
+            <header className="study-panel__context">
+              <p className="study-panel__context-label">
+                <Search size={14} strokeWidth={1.9} aria-hidden="true" />
+                Selected phrase
+              </p>
+              <blockquote className="study-panel__quote">
+                {activeSearch}
+              </blockquote>
+            </header>
+
+            <div className="study-panel__section-header">
+              <h3 id="phrase-results-title">Related passages</h3>
+              {searchMutation.isSuccess && (
+                <span>{searchResults.length} results</span>
+              )}
+            </div>
 
             {searchMutation.isPending && (
-              <div className="animate-pulse flex space-x-4">
-                <div className="flex-1 space-y-4 py-1">
-                  <div className="h-4 bg-gray-200 rounded w-3/4"></div>
-                  <div className="space-y-2">
-                    <div className="h-4 bg-gray-200 rounded"></div>
-                    <div className="h-4 bg-gray-200 rounded w-5/6"></div>
-                  </div>
-                </div>
-              </div>
+              <ResultsLoading label="Searching for related passages" />
             )}
 
             {searchMutation.isError && (
-              <p className="text-red-500">
-                Error: {searchMutation.error.message}
-              </p>
+              <PanelFeedback
+                icon={<AlertCircle size={21} strokeWidth={1.8} />}
+                title="Search unavailable"
+                message="The selected phrase could not be searched. Please try again."
+                tone="error"
+                onRetry={() => searchMutation.mutate(activeSearch)}
+              />
             )}
 
-            {searchMutation.data?.map((item) => (
-              <div
-                key={item.reference}
-                className="mb-4 bg-white p-3 rounded shadow-sm border border-gray-100"
+            {searchMutation.isSuccess && searchResults.length === 0 && (
+              <PanelFeedback
+                icon={<Search size={21} strokeWidth={1.7} />}
+                title="No related passages"
+                message="No results were returned for this phrase."
+              />
+            )}
+
+            {searchResults.length > 0 && (
+              <ol
+                className="study-result-list"
+                aria-label="Phrase search results"
               >
-                <span className="font-semibold text-blue-700">
-                  {item.reference}
-                </span>
-                <p className="text-sm mt-1">{item.text}</p>
-                <div className="mt-2 text-xs text-gray-400">
-                  Hybrid Score: {(item.final_score * 100).toFixed(1)}%
-                </div>
-              </div>
-            ))}
-          </div>
+                {searchResults.map((item, index) => (
+                  <li key={`${item.reference}-${index}`}>
+                    <ResultCard item={item} />
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
         )}
 
-        {/* --- CROSS REFERENCES PANEL --- */}
         {activeCrossRef && !activeSearch && (
-          <div>
-            <p className="text-sm text-gray-500 mb-2">Cross-references for:</p>
-            <div className="font-bold text-lg mb-4 text-blue-800">
-              {activeCrossRef.book} {activeCrossRef.chapter}:
-              {activeCrossRef.verse}
+          <section
+            className="study-panel"
+            aria-labelledby="cross-reference-results-title"
+          >
+            <header className="study-panel__context">
+              <p className="study-panel__context-label">
+                <Link2 size={14} strokeWidth={1.9} aria-hidden="true" />
+                Source verse
+              </p>
+              <p className="study-panel__reference">
+                {crossRefData?.source_reference ||
+                  `${activeBookName} ${activeCrossRef.chapter}:${activeCrossRef.verse}`}
+              </p>
+              {crossRefData?.source_text && (
+                <blockquote className="study-panel__source-text">
+                  {crossRefData.source_text}
+                </blockquote>
+              )}
+            </header>
+
+            <div className="study-panel__section-header">
+              <h3 id="cross-reference-results-title">Related passages</h3>
+              {crossRefData && (
+                <span>{crossReferenceResults.length} results</span>
+              )}
             </div>
 
             {isLoadingCrossRef && (
-              <p className="text-gray-500">
-                Deconstructing and finding parallels...
-              </p>
+              <ResultsLoading label="Finding cross-references" />
             )}
 
-            {isError && <p className="text-red-500">Error: {error.message}</p>}
+            {isCrossRefError && (
+              <PanelFeedback
+                icon={<AlertCircle size={21} strokeWidth={1.8} />}
+                title="References unavailable"
+                message="Related passages could not be loaded. Please try again."
+                tone="error"
+                onRetry={() => void refetchCrossReferences()}
+              />
+            )}
 
-            {crossRefData?.references.map((item) => (
-              <div
-                key={item.reference}
-                className="mb-4 bg-white p-3 rounded shadow-sm border border-gray-100"
+            {crossRefData && crossReferenceResults.length === 0 && (
+              <PanelFeedback
+                icon={<Link2 size={21} strokeWidth={1.7} />}
+                title="No cross-references"
+                message="No related passages were returned for this verse."
+              />
+            )}
+
+            {crossReferenceResults.length > 0 && (
+              <ol
+                className="study-result-list"
+                aria-label="Cross-reference results"
               >
-                <div className="flex justify-between items-center mb-1">
-                  <span className="font-semibold text-blue-700">
-                    {item.reference}
-                  </span>
-                  <span className="text-[10px] uppercase tracking-wider bg-gray-100 px-2 py-0.5 rounded text-gray-500 border border-gray-200">
-                    {item.query_type === 'clause' ? 'Clause' : 'Full Verse'}
-                  </span>
-                </div>
-                <p className="text-sm mt-1 leading-relaxed">{item.text}</p>
-
-                {item.matched_query && (
-                  <div className="mt-3 text-xs bg-yellow-50 text-yellow-800 p-2 rounded border border-yellow-200 italic">
-                    <span className="font-semibold not-italic">Match: </span> "
-                    {item.matched_query}"
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+                {crossReferenceResults.map((item, index) => (
+                  <li key={`${item.reference}-${index}`}>
+                    <ResultCard item={item} showQueryContext />
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
         )}
       </div>
     </aside>
