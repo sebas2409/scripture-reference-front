@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import {
   AlertCircle,
   BookOpenText,
@@ -13,6 +14,12 @@ import { getCrossReferencesFn, searchScripturesFn } from '../server/scriptures'
 import type { SearchResultItem } from '../server/scriptures'
 import { BOOK_NAMES } from '#/types/scripture.ts'
 import type { ScriptureTarget } from '#/types/scripture.ts'
+import {
+  panelVariants,
+  resultItemVariants,
+  resultListVariants,
+  scoreTransition,
+} from '#/lib/motion.ts'
 
 interface ResultsSidebarProps {
   activeSearch: string
@@ -30,6 +37,7 @@ interface PanelFeedbackProps {
 interface ResultCardProps {
   item: SearchResultItem
   showQueryContext?: boolean
+  shouldReduceMotion: boolean
 }
 
 function getMatchPercentage(score: number) {
@@ -94,7 +102,11 @@ function ResultsLoading({ label }: { label: string }) {
   )
 }
 
-function ResultCard({ item, showQueryContext = false }: ResultCardProps) {
+function ResultCard({
+  item,
+  showQueryContext = false,
+  shouldReduceMotion,
+}: ResultCardProps) {
   const matchPercentage = getMatchPercentage(item.final_score)
 
   return (
@@ -123,7 +135,12 @@ function ResultCard({ item, showQueryContext = false }: ResultCardProps) {
           <span>{matchPercentage.toFixed(1)}%</span>
         </div>
         <div className="study-result__score-track" aria-hidden="true">
-          <span style={{ width: `${matchPercentage}%` }} />
+          <motion.span
+            style={{ width: `${matchPercentage}%`, transformOrigin: 'left' }}
+            initial={shouldReduceMotion ? false : { scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={shouldReduceMotion ? { duration: 0 } : scoreTransition}
+          />
         </div>
       </div>
     </article>
@@ -134,6 +151,7 @@ export const ResultsSidebar = ({
   activeSearch,
   activeCrossRef,
 }: ResultsSidebarProps) => {
+  const shouldReduceMotion = Boolean(useReducedMotion())
   const searchMutation = useMutation({
     mutationFn: (query: string) => searchScripturesFn({ data: { query } }),
   })
@@ -193,137 +211,177 @@ export const ResultsSidebar = ({
       </header>
 
       <div className="study-results__body">
-        {!activeSearch && !activeCrossRef && (
-          <PanelFeedback
-            icon={<BookOpenText size={22} strokeWidth={1.6} />}
-            title="No passage selected"
-            message="Select scripture text or choose a verse to begin exploring related passages."
-          />
-        )}
-
-        {activeSearch && (
-          <section
-            className="study-panel"
-            aria-labelledby="phrase-results-title"
-          >
-            <header className="study-panel__context">
-              <p className="study-panel__context-label">
-                <Search size={14} strokeWidth={1.9} aria-hidden="true" />
-                Selected phrase
-              </p>
-              <blockquote className="study-panel__quote">
-                {activeSearch}
-              </blockquote>
-            </header>
-
-            <div className="study-panel__section-header">
-              <h3 id="phrase-results-title">Related passages</h3>
-              {searchMutation.isSuccess && (
-                <span>{searchResults.length} results</span>
-              )}
-            </div>
-
-            {searchMutation.isPending && (
-              <ResultsLoading label="Searching for related passages" />
-            )}
-
-            {searchMutation.isError && (
+        <AnimatePresence initial={false} mode="wait">
+          {!activeSearch && !activeCrossRef && (
+            <motion.div
+              key="empty"
+              className="study-panel-state"
+              variants={panelVariants}
+              initial={shouldReduceMotion ? false : 'hidden'}
+              animate="visible"
+              exit={shouldReduceMotion ? undefined : 'exit'}
+            >
               <PanelFeedback
-                icon={<AlertCircle size={21} strokeWidth={1.8} />}
-                title="Search unavailable"
-                message="The selected phrase could not be searched. Please try again."
-                tone="error"
-                onRetry={() => searchMutation.mutate(activeSearch)}
+                icon={<BookOpenText size={22} strokeWidth={1.6} />}
+                title="No passage selected"
+                message="Select scripture text or choose a verse to begin exploring related passages."
               />
-            )}
+            </motion.div>
+          )}
 
-            {searchMutation.isSuccess && searchResults.length === 0 && (
-              <PanelFeedback
-                icon={<Search size={21} strokeWidth={1.7} />}
-                title="No related passages"
-                message="No results were returned for this phrase."
-              />
-            )}
-
-            {searchResults.length > 0 && (
-              <ol
-                className="study-result-list"
-                aria-label="Phrase search results"
-              >
-                {searchResults.map((item, index) => (
-                  <li key={`${item.reference}-${index}`}>
-                    <ResultCard item={item} />
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
-        )}
-
-        {activeCrossRef && !activeSearch && (
-          <section
-            className="study-panel"
-            aria-labelledby="cross-reference-results-title"
-          >
-            <header className="study-panel__context">
-              <p className="study-panel__context-label">
-                <Link2 size={14} strokeWidth={1.9} aria-hidden="true" />
-                Source verse
-              </p>
-              <p className="study-panel__reference">
-                {crossRefData?.source_reference ||
-                  `${activeBookName} ${activeCrossRef.chapter}:${activeCrossRef.verse}`}
-              </p>
-              {crossRefData?.source_text && (
-                <blockquote className="study-panel__source-text">
-                  {crossRefData.source_text}
+          {activeSearch && (
+            <motion.section
+              key="phrase-search"
+              className="study-panel"
+              aria-labelledby="phrase-results-title"
+              variants={panelVariants}
+              initial={shouldReduceMotion ? false : 'hidden'}
+              animate="visible"
+              exit={shouldReduceMotion ? undefined : 'exit'}
+            >
+              <header className="study-panel__context">
+                <p className="study-panel__context-label">
+                  <Search size={14} strokeWidth={1.9} aria-hidden="true" />
+                  Selected phrase
+                </p>
+                <blockquote className="study-panel__quote">
+                  {activeSearch}
                 </blockquote>
+              </header>
+
+              <div className="study-panel__section-header">
+                <h3 id="phrase-results-title">Related passages</h3>
+                {searchMutation.isSuccess && (
+                  <span>{searchResults.length} results</span>
+                )}
+              </div>
+
+              {searchMutation.isPending && (
+                <ResultsLoading label="Searching for related passages" />
               )}
-            </header>
 
-            <div className="study-panel__section-header">
-              <h3 id="cross-reference-results-title">Related passages</h3>
-              {crossRefData && (
-                <span>{crossReferenceResults.length} results</span>
+              {searchMutation.isError && (
+                <PanelFeedback
+                  icon={<AlertCircle size={21} strokeWidth={1.8} />}
+                  title="Search unavailable"
+                  message="The selected phrase could not be searched. Please try again."
+                  tone="error"
+                  onRetry={() => searchMutation.mutate(activeSearch)}
+                />
               )}
-            </div>
 
-            {isLoadingCrossRef && (
-              <ResultsLoading label="Finding cross-references" />
-            )}
+              {searchMutation.isSuccess && searchResults.length === 0 && (
+                <PanelFeedback
+                  icon={<Search size={21} strokeWidth={1.7} />}
+                  title="No related passages"
+                  message="No results were returned for this phrase."
+                />
+              )}
 
-            {isCrossRefError && (
-              <PanelFeedback
-                icon={<AlertCircle size={21} strokeWidth={1.8} />}
-                title="References unavailable"
-                message="Related passages could not be loaded. Please try again."
-                tone="error"
-                onRetry={() => void refetchCrossReferences()}
-              />
-            )}
+              {searchResults.length > 0 && (
+                <motion.ol
+                  className="study-result-list"
+                  aria-label="Phrase search results"
+                  variants={resultListVariants}
+                  initial={shouldReduceMotion ? false : 'hidden'}
+                  animate="visible"
+                >
+                  {searchResults.map((item, index) => (
+                    <motion.li
+                      key={`${item.reference}-${index}`}
+                      variants={resultItemVariants}
+                    >
+                      <ResultCard
+                        item={item}
+                        shouldReduceMotion={shouldReduceMotion}
+                      />
+                    </motion.li>
+                  ))}
+                </motion.ol>
+              )}
+            </motion.section>
+          )}
 
-            {crossRefData && crossReferenceResults.length === 0 && (
-              <PanelFeedback
-                icon={<Link2 size={21} strokeWidth={1.7} />}
-                title="No cross-references"
-                message="No related passages were returned for this verse."
-              />
-            )}
+          {activeCrossRef && !activeSearch && (
+            <motion.section
+              key="cross-references"
+              className="study-panel"
+              aria-labelledby="cross-reference-results-title"
+              variants={panelVariants}
+              initial={shouldReduceMotion ? false : 'hidden'}
+              animate="visible"
+              exit={shouldReduceMotion ? undefined : 'exit'}
+            >
+              <header className="study-panel__context">
+                <p className="study-panel__context-label">
+                  <Link2 size={14} strokeWidth={1.9} aria-hidden="true" />
+                  Source verse
+                </p>
+                <p className="study-panel__reference">
+                  {crossRefData?.source_reference ||
+                    `${activeBookName} ${activeCrossRef.chapter}:${activeCrossRef.verse}`}
+                </p>
+                {crossRefData?.source_text && (
+                  <blockquote className="study-panel__source-text">
+                    {crossRefData.source_text}
+                  </blockquote>
+                )}
+              </header>
 
-            {crossReferenceResults.length > 0 && (
-              <ol
-                className="study-result-list"
-                aria-label="Cross-reference results"
-              >
-                {crossReferenceResults.map((item, index) => (
-                  <li key={`${item.reference}-${index}`}>
-                    <ResultCard item={item} showQueryContext />
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
-        )}
+              <div className="study-panel__section-header">
+                <h3 id="cross-reference-results-title">Related passages</h3>
+                {crossRefData && (
+                  <span>{crossReferenceResults.length} results</span>
+                )}
+              </div>
+
+              {isLoadingCrossRef && (
+                <ResultsLoading label="Finding cross-references" />
+              )}
+
+              {isCrossRefError && (
+                <PanelFeedback
+                  icon={<AlertCircle size={21} strokeWidth={1.8} />}
+                  title="References unavailable"
+                  message="Related passages could not be loaded. Please try again."
+                  tone="error"
+                  onRetry={() => void refetchCrossReferences()}
+                />
+              )}
+
+              {crossRefData && crossReferenceResults.length === 0 && (
+                <PanelFeedback
+                  icon={<Link2 size={21} strokeWidth={1.7} />}
+                  title="No cross-references"
+                  message="No related passages were returned for this verse."
+                />
+              )}
+
+              {crossReferenceResults.length > 0 && (
+                <motion.ol
+                  className="study-result-list"
+                  aria-label="Cross-reference results"
+                  variants={resultListVariants}
+                  initial={shouldReduceMotion ? false : 'hidden'}
+                  animate="visible"
+                >
+                  {crossReferenceResults.map((item, index) => (
+                    <motion.li
+                      key={`${item.reference}-${index}`}
+                      variants={resultItemVariants}
+                    >
+                      <ResultCard
+                        item={item}
+                        showQueryContext
+                        shouldReduceMotion={shouldReduceMotion}
+                      />
+                    </motion.li>
+                  ))}
+                </motion.ol>
+              )}
+            </motion.section>
+          )}
+        </AnimatePresence>
       </div>
     </aside>
   )

@@ -7,6 +7,7 @@ import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools'
+import { RouteTransition } from '#/components/RouteTransition.tsx'
 
 import appCss from '../styles.css?url'
 
@@ -56,7 +57,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body suppressHydrationWarning>
-        {children}
+        <RouteTransition>{children}</RouteTransition>
         <TanStackDevtools
           config={{
             position: 'bottom-right',

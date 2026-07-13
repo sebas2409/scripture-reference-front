@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link2, Search } from 'lucide-react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { routeTransition } from '#/lib/motion.ts'
 import type { ScriptureTarget } from '#/types/scripture.ts'
 import type { VerseData } from '../server/data'
 
@@ -33,6 +35,7 @@ export const ScriptureReader = ({
   const containerRef = useRef<HTMLDivElement>(null)
   const selectionTimerRef = useRef<number | null>(null)
   const [popup, setPopup] = useState<PopupState>(hiddenPopup)
+  const shouldReduceMotion = useReducedMotion()
 
   const hidePopup = () => {
     setPopup((current) => ({ ...current, visible: false }))
@@ -110,25 +113,32 @@ export const ScriptureReader = ({
       className="scripture-reader"
       onMouseUp={handleMouseUp}
     >
-      {popup.visible && (
-        <div
-          className="selection-toolbar"
-          style={{ left: popup.x, top: popup.y }}
-          role="toolbar"
-          aria-label="Selected text actions"
-        >
-          <button
-            type="button"
-            className="selection-toolbar__button"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={searchSelectedPhrase}
+      <AnimatePresence initial={false}>
+        {popup.visible && (
+          <motion.div
+            key="selection-toolbar"
+            className="selection-toolbar"
+            style={{ left: popup.x, top: popup.y }}
+            role="toolbar"
+            aria-label="Selected text actions"
+            initial={shouldReduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+            transition={shouldReduceMotion ? { duration: 0 } : routeTransition}
           >
-            <Search size={16} strokeWidth={2} aria-hidden="true" />
-            Search selected phrase
-          </button>
-          <span className="selection-toolbar__pointer" aria-hidden="true" />
-        </div>
-      )}
+            <button
+              type="button"
+              className="selection-toolbar__button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={searchSelectedPhrase}
+            >
+              <Search size={16} strokeWidth={2} aria-hidden="true" />
+              Search selected phrase
+            </button>
+            <span className="selection-toolbar__pointer" aria-hidden="true" />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <ol className="scripture-reader__verses" aria-label="Chapter verses">
         {verses.map((verse) => {
