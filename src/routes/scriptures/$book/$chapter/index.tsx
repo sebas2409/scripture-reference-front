@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { AppShell } from '#/components/AppShell.tsx'
 import { StudyPage } from '#/components/StudyPage.tsx'
 import { getChapterFn } from '#/server/data.ts'
 
@@ -14,7 +15,15 @@ export const Route = createFileRoute('/scriptures/$book/$chapter/')({
   },
 
   errorComponent: ({ error }) => (
-    <div className="p-10 text-red-600 font-bold">Error: {error.message}</div>
+    <AppShell context="Unable to open chapter">
+      <main id="main-content" className="route-error">
+        <p className="route-error__eyebrow">Reading unavailable</p>
+        <h1 className="route-error__title">
+          This chapter could not be opened.
+        </h1>
+        <p className="route-error__message">{error.message}</p>
+      </main>
+    </AppShell>
   ),
 
   component: ChapterRouteComponent,

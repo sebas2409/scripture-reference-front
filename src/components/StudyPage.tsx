@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
+import { ChevronRight, LibraryBig, ListOrdered } from 'lucide-react'
+import { AppShell } from './AppShell'
 import { ScriptureReader } from './ScriptureReader'
 import { BOOK_NAMES, SCRIPTURE_VOLUMES } from '#/types/scripture.ts'
 import type { ScriptureTarget } from '#/types/scripture.ts'
@@ -33,89 +35,87 @@ export const StudyPage = ({ book, chapter, verses }: StudyPageProps) => {
   const formattedBookName = BOOK_NAMES[book] || book.toUpperCase()
 
   return (
-    <div className="flex w-full h-screen font-sans bg-white overflow-hidden text-gray-900">
-      {/* --- MAIN CONTENT COLUMN --- */}
-      <div className="flex-1 flex flex-col relative h-full min-w-0">
-        {/* Top Navigation Bar */}
-        <header className="flex-none h-14 border-b border-gray-200 px-6 flex items-center justify-between bg-white z-10">
-          <Link
-            to="/"
-            className="font-bold text-lg flex items-center gap-1.5 hover:opacity-80 transition-opacity"
-          >
-            <span className="text-gray-900">Scripture Study</span>
-            <span className="text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded text-sm tracking-tight">
-              AI
-            </span>
-          </Link>
-        </header>
+    <AppShell context={`${formattedBookName} ${chapter}`} workspace>
+      <div className="study-workspace">
+        <aside className="study-context" aria-label="Reading navigation">
+          <div>
+            <p className="study-context__eyebrow">{volumeName}</p>
+            <h2 className="study-context__book">{formattedBookName}</h2>
+            <p className="study-context__chapter">Chapter {chapter}</p>
+          </div>
 
-        {/* Scrollable Reading Area */}
-        <main className="flex-1 overflow-y-auto scroll-smooth">
-          <div className="max-w-3xl mx-auto px-8 pt-10 pb-24">
-            {/* Header: Breadcrumbs & Chapter Title */}
-            <header className="mb-12">
-              {/* Breadcrumb Navigation */}
-              <nav className="flex items-center space-x-2 text-sm text-gray-500 mb-5 font-medium">
-                <Link to="/" className="hover:text-blue-600 transition-colors">
-                  Home
+          <nav className="study-context__nav" aria-label="Scripture navigation">
+            <Link to="/" className="study-context__link">
+              <LibraryBig size={17} strokeWidth={1.75} aria-hidden="true" />
+              Library
+            </Link>
+            <Link
+              to="/scriptures/$book"
+              params={{ book }}
+              className="study-context__link"
+            >
+              <ListOrdered size={17} strokeWidth={1.75} aria-hidden="true" />
+              Chapters
+            </Link>
+          </nav>
+        </aside>
+
+        <main id="main-content" className="study-reader-scroll">
+          <div className="study-reader-frame">
+            <header className="reader-header">
+              <nav className="reader-breadcrumb" aria-label="Breadcrumb">
+                <Link to="/" className="reader-breadcrumb__link">
+                  Library
                 </Link>
 
-                <ChevronIcon />
+                <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
 
-                <span className="text-gray-400 select-none">{volumeName}</span>
+                <span>{volumeName}</span>
 
-                <ChevronIcon />
+                <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
 
                 <Link
                   to="/scriptures/$book"
                   params={{ book }}
-                  className="hover:text-blue-600 transition-colors"
+                  className="reader-breadcrumb__link reader-breadcrumb__current"
                 >
                   {formattedBookName}
                 </Link>
               </nav>
 
-              {/* Majestic Chapter Title */}
-              <h1 className="text-5xl font-extrabold tracking-tight font-serif text-gray-900">
-                {formattedBookName} {chapter}
-              </h1>
+              <div className="reader-masthead">
+                <div>
+                  <p className="reader-masthead__eyebrow">{volumeName}</p>
+                  <h1 className="reader-masthead__title">
+                    {formattedBookName}
+                  </h1>
+                </div>
+                <p className="reader-masthead__chapter">
+                  <span>Chapter</span>
+                  <strong>{chapter}</strong>
+                </p>
+              </div>
+
+              <div className="reader-header__footer">
+                <span>{verses.length} verses</span>
+                <span aria-hidden="true">Select a phrase to search</span>
+              </div>
             </header>
 
-            {/* The Reader Component */}
             <ScriptureReader
               verses={verses}
+              activeCrossReference={activeCrossRef}
               onSearchText={handleSearchText}
               onCrossReferenceClick={handleCrossReferenceClick}
             />
           </div>
         </main>
+
+        <ResultsSidebar
+          activeSearch={activeSearch}
+          activeCrossRef={activeCrossRef}
+        />
       </div>
-
-      {/* --- SIDEBAR COLUMN --- */}
-      <ResultsSidebar
-        activeSearch={activeSearch}
-        activeCrossRef={activeCrossRef}
-      />
-    </div>
-  )
-}
-
-// Simple helper component for the breadcrumb arrows
-function ChevronIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="text-gray-300"
-    >
-      <polyline points="9 18 15 12 9 6"></polyline>
-    </svg>
+    </AppShell>
   )
 }

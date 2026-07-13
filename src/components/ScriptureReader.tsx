@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Link2, Search } from 'lucide-react'
 import type { ScriptureTarget } from '#/types/scripture.ts'
 import type { VerseData } from '../server/data'
 
@@ -11,156 +12,170 @@ interface PopupState {
 
 interface ScriptureReaderProps {
   verses: VerseData[]
+  activeCrossReference: ScriptureTarget | null
   onSearchText: (text: string) => void
   onCrossReferenceClick: (target: ScriptureTarget) => void
 }
 
+const hiddenPopup: PopupState = {
+  text: '',
+  x: 0,
+  y: 0,
+  visible: false,
+}
+
 export const ScriptureReader = ({
   verses,
+  activeCrossReference,
   onSearchText,
   onCrossReferenceClick,
 }: ScriptureReaderProps) => {
   const containerRef = useRef<HTMLDivElement>(null)
-  const [popup, setPopup] = useState<PopupState>({
-    text: '',
-    x: 0,
-    y: 0,
-    visible: false,
-  })
+  const selectionTimerRef = useRef<number | null>(null)
+  const [popup, setPopup] = useState<PopupState>(hiddenPopup)
 
-  // Escuchar cuando el usuario termina de seleccionar texto
+  const hidePopup = () => {
+    setPopup((current) => ({ ...current, visible: false }))
+  }
+
   const handleMouseUp = () => {
-    // Pequeño timeout para asegurar que el DOM actualizó la selección
-    setTimeout(() => {
+    if (selectionTimerRef.current !== null) {
+      window.clearTimeout(selectionTimerRef.current)
+    }
+
+    selectionTimerRef.current = window.setTimeout(() => {
       const selection = window.getSelection()
-      const text = selection?.toString().trim()
+      const container = containerRef.current
 
-      if (text && text.length > 3 && containerRef.current) {
-        const range = selection!.getRangeAt(0)
-
-        // Obtener coordenadas de la selección y del contenedor
-        const rect = range.getBoundingClientRect()
-        const containerRect = containerRef.current.getBoundingClientRect()
-
-        // Calcular posición x e y *relativa* a nuestro contenedor
-        const relativeX = rect.left - containerRect.left + rect.width / 2
-        const relativeY = rect.top - containerRect.top
-
-        setPopup({
-          text,
-          x: relativeX,
-          y: relativeY,
-          visible: true,
-        })
-      } else {
-        setPopup((prev) => ({ ...prev, visible: false }))
+      if (!selection || selection.rangeCount === 0 || !container) {
+        hidePopup()
+        return
       }
+
+      const text = selection.toString().trim()
+      const range = selection.getRangeAt(0)
+      const selectionNode = range.commonAncestorContainer
+
+      if (text.length <= 3 || !container.contains(selectionNode)) {
+        hidePopup()
+        return
+      }
+
+      const rect = range.getBoundingClientRect()
+      const containerRect = container.getBoundingClientRect()
+      const horizontalInset = 7 * 16
+      const relativeX = Math.min(
+        Math.max(
+          rect.left - containerRect.left + rect.width / 2,
+          horizontalInset,
+        ),
+        containerRect.width - horizontalInset,
+      )
+
+      setPopup({
+        text,
+        x: relativeX,
+        y: rect.top - containerRect.top,
+        visible: true,
+      })
     }, 10)
   }
 
-  // Ocultar el popup si el usuario hace clic en otro lado sin seleccionar nada
   useEffect(() => {
     const handleSelectionChange = () => {
       if (document.getSelection()?.isCollapsed) {
-        setPopup((prev) => ({ ...prev, visible: false }))
+        hidePopup()
       }
     }
+
     document.addEventListener('selectionchange', handleSelectionChange)
-    return () =>
+
+    return () => {
       document.removeEventListener('selectionchange', handleSelectionChange)
+      if (selectionTimerRef.current !== null) {
+        window.clearTimeout(selectionTimerRef.current)
+      }
+    }
   }, [])
+
+  const searchSelectedPhrase = () => {
+    onSearchText(popup.text)
+    hidePopup()
+    window.getSelection()?.removeAllRanges()
+  }
 
   return (
     <div
       ref={containerRef}
-      className="relative text-lg leading-relaxed text-gray-800"
+      className="scripture-reader"
       onMouseUp={handleMouseUp}
     >
-      {/* Floating Tooltip (Estilo Medium) */}
       {popup.visible && (
         <div
-          className="absolute z-50 flex flex-col items-center transform -translate-x-1/2 -translate-y-full pb-2 animate-in fade-in zoom-in-95 duration-200"
+          className="selection-toolbar"
           style={{ left: popup.x, top: popup.y }}
+          role="toolbar"
+          aria-label="Selected text actions"
         >
           <button
-            onClick={() => {
-              onSearchText(popup.text)
-              setPopup({ ...popup, visible: false })
-              window.getSelection()?.removeAllRanges()
-            }}
-            className="flex items-center gap-2 bg-gray-900 text-white px-4 py-2 rounded-lg shadow-xl text-sm font-medium hover:bg-gray-800 transition-colors cursor-pointer ring-1 ring-white/10"
+            type="button"
+            className="selection-toolbar__button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={searchSelectedPhrase}
           >
-            {/* Search Icon SVG */}
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-            Search phrase
+            <Search size={16} strokeWidth={2} aria-hidden="true" />
+            Search selected phrase
           </button>
-
-          {/* Pequeño triángulo que apunta al texto */}
-          <div className="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[6px] border-t-gray-900" />
+          <span className="selection-toolbar__pointer" aria-hidden="true" />
         </div>
       )}
 
-      {/* Renderizado de versículos */}
-      <div className="space-y-6">
-        {verses.map((v) => (
-          <div
-            key={`${v.book}-${v.chapter}-${v.verse}`}
-            className="group flex gap-4 items-start"
-          >
-            <div className="flex flex-col items-center pt-1 w-8 shrink-0">
-              <span className="text-gray-400 font-bold text-sm select-none">
-                {v.verse}
-              </span>
+      <ol className="scripture-reader__verses" aria-label="Chapter verses">
+        {verses.map((verse) => {
+          const isActiveCrossReference =
+            activeCrossReference?.book === verse.book &&
+            activeCrossReference.chapter === verse.chapter &&
+            activeCrossReference.verse === verse.verse
 
-              {/* Cross-reference button */}
-              <button
-                onClick={() =>
-                  onCrossReferenceClick({
-                    book: v.book,
-                    chapter: v.chapter,
-                    verse: v.verse,
-                  })
-                }
-                className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-blue-600 transition-all duration-200 mt-1.5 cursor-pointer bg-gray-50 hover:bg-blue-50 p-1.5 rounded-md"
-                title="Find Cross-References"
-              >
-                {/* Link Icon SVG */}
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+          return (
+            <li
+              key={`${verse.book}-${verse.chapter}-${verse.verse}`}
+              className={
+                isActiveCrossReference
+                  ? 'scripture-verse scripture-verse--active'
+                  : 'scripture-verse'
+              }
+            >
+              <div className="scripture-verse__rail">
+                <span className="scripture-verse__number" aria-hidden="true">
+                  {verse.verse}
+                </span>
+                <button
+                  type="button"
+                  className="scripture-verse__action"
+                  aria-label={`Find cross-references for verse ${verse.verse}`}
+                  aria-pressed={isActiveCrossReference}
+                  title={`Find cross-references for verse ${verse.verse}`}
+                  onClick={() =>
+                    onCrossReferenceClick({
+                      book: verse.book,
+                      chapter: verse.chapter,
+                      verse: verse.verse,
+                    })
+                  }
                 >
-                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
-                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
-                </svg>
-              </button>
-            </div>
+                  <Link2 size={15} strokeWidth={2} aria-hidden="true" />
+                </button>
+              </div>
 
-            <p className="flex-1 font-serif text-gray-800 leading-[1.8]">
-              {v.text}
-            </p>
-          </div>
-        ))}
-      </div>
+              <p className="scripture-verse__text">
+                <span className="sr-only">Verse {verse.verse}. </span>
+                {verse.text}
+              </p>
+            </li>
+          )
+        })}
+      </ol>
     </div>
   )
 }
