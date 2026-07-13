@@ -27,7 +27,16 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
         content: 'width=device-width, initial-scale=1',
       },
       {
-        title: 'TanStack Start Starter',
+        title: 'Scripture Study AI',
+      },
+      {
+        name: 'description',
+        content:
+          'Read scripture and explore related passages in a focused study workspace.',
+      },
+      {
+        name: 'theme-color',
+        content: '#e9edeb',
       },
     ],
     links: [
